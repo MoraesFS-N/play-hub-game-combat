@@ -1,0 +1,1 @@
+{"id":"combat","name":"Combate","description":"Estratégia por turnos, posições ocultas e resgate do prisioneiro.","version":"0.1.0","protocolVersion":1,"entryPoint":"index.html","minPlayers":2,"maxPlayers":2,"supportsMobile":true}

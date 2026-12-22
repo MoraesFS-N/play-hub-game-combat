@@ -1,0 +1,225 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap');
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #e9f2e8;
+  background: #101914;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% -15%, #31533a 0, #18241b 44%, #0c120f 100%);
+}
+.game {
+  width: min(1160px, 100%);
+  margin: auto;
+  padding: clamp(14px, 3vw, 34px);
+}
+header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #a3b18b35;
+  padding-bottom: 17px;
+}
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #b7c985;
+  font-weight: 700;
+}
+h1,
+h2,
+.phase,
+.piece {
+  font-family: 'Barlow Condensed', sans-serif;
+}
+h1 {
+  font-size: clamp(38px, 7vw, 66px);
+  line-height: 0.9;
+  margin: 8px 0 0;
+  letter-spacing: 0.03em;
+}
+.phase {
+  padding: 8px 12px;
+  border: 1px solid #82955d55;
+  border-radius: 7px;
+  background: #a6bd8010;
+  color: #d8e9a7;
+  font-size: 18px;
+}
+.brief {
+  display: grid;
+  gap: 4px;
+  padding: 17px 0;
+  color: #b9c6b4;
+}
+.brief strong {
+  font-size: 19px;
+  color: #eef5df;
+}
+.brief span {
+  font-size: 13px;
+}
+.arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 225px;
+  gap: 20px;
+  align-items: stretch;
+}
+.board {
+  aspect-ratio: 1.12;
+  max-height: 70dvh;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid #7a895f;
+  background: linear-gradient(135deg, #384d38, #223327 48%, #43533c);
+  box-shadow:
+    0 18px 60px #0008,
+    inset 0 0 0 5px #17241b;
+  border-radius: 12px;
+}
+.cell {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #90a17754;
+  border-radius: 3px;
+  background: linear-gradient(145deg, #62744c, #44583d 65%, #354833);
+  color: #f3edcb;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    filter 0.12s,
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.cell:hover:not(:disabled) {
+  filter: brightness(1.22);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 9px #0008;
+}
+.cell.lake {
+  background: radial-gradient(ellipse, #70c2af, #389582 58%, #236d63);
+  border-color: #9bdfc6;
+  cursor: default;
+}
+.cell.chosen {
+  outline: 3px solid #f0d36a;
+  outline-offset: -3px;
+  z-index: 2;
+}
+.piece {
+  display: grid;
+  place-items: center;
+  width: 85%;
+  height: 88%;
+  font-size: clamp(14px, 3vw, 31px);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 2px 2px #000a;
+}
+.piece.green {
+  color: #92e798;
+}
+.piece.black {
+  color: #171b1a;
+}
+.piece.shown {
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  background: linear-gradient(145deg, #ffffff16, #0710088c);
+  box-shadow: 0 2px 5px #0009;
+}
+.roster {
+  padding: 17px;
+  border: 1px solid #81925d57;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #28382a, #17221a);
+  box-shadow: 0 14px 32px #0005;
+}
+.roster h2 {
+  font-size: 27px;
+  margin: 0 0 10px;
+}
+.roster p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #bdcbb6;
+}
+.key {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 12px;
+  color: #c6d3bd;
+}
+.key span:first-letter {
+  color: #b5cf79;
+}
+.start {
+  width: 100%;
+  margin-top: 24px;
+  padding: 12px;
+  border: 1px solid #cfdf8b;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #9eae5f, #536a3d);
+  font-weight: 700;
+  color: #111b12;
+}
+footer {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 2px;
+  color: #9dae99;
+  font-size: 11px;
+}
+.leave {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid #859276;
+  color: #c7d1be;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+@media (max-width: 700px) {
+  .game {
+    padding: 13px;
+  }
+  .arena {
+    grid-template-columns: 1fr;
+  }
+  .board {
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: none;
+    padding: 6px;
+    gap: 2px;
+  }
+  .roster {
+    padding: 13px;
+  }
+  .roster h2 {
+    font-size: 22px;
+  }
+  .key {
+    grid-template-columns: repeat(2, 1fr);
+    margin-top: 9px;
+  }
+  .start {
+    margin-top: 12px;
+  }
+  .phase {
+    font-size: 15px;
+    padding: 6px 8px;
+  }
+}

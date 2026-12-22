@@ -1,7 +1,5 @@
 # Combate
 
-Jogo original de estratégia por turnos com peças ocultas e captura de bandeira, inspirado em jogos clássicos de tabuleiro. Implementação inicial ainda não iniciada.
+Jogo de estratégia por turnos para dois participantes, baseado no manual fornecido. O jogador protege o próprio prisioneiro e tenta resgatar o adversário. As regras completas estão em [specs/games/combat/README.md](../../specs/games/combat/README.md).
 
-## Status
-
-Fundação inicial. A implementação será feita em etapas.
+O módulo começa pelo mapa 10×10 e posicionamento oculto das 40 peças. Consulte a pasta specs do repositório principal antes de implementar regras ambíguas.
