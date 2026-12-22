@@ -7,3 +7,7 @@ Com Node 22.13+ e o submódulo sdk inicializado, execute `npm ci` e `npm run dev
 O portal abre o iframe da mesma origem e envia PLATFORM_INIT pelo SDK v1. O cliente usa o ingresso de sessão em X-Game-Ticket. A API projeta o campo visto pelo jogador e os destinos legais, valida PLACE_ARMY e MOVE e notifica revisões por WebSocket. Não há regras autoritativas no navegador.
 
 Execute `npm run lint && npm run format:check && npm test && npm run build`. Para conferir a integração, monte uma partida com um Soldado na primeira coluna da frente e o prisioneiro rival na última coluna da frente dele. Avance duas casas, aguarde a jogada adversária e resgate o prisioneiro. Confira o duelo de dois segundos e resultados opostos nos dois navegadores.
+
+## Arte e uniformes
+
+As cinco folhas de retratos e o campo em `src/art` foram criados para o jogo com geração de imagens e comprimidos em WebP. Cada folha contém quatro colunas e três linhas na ordem das forças 1–10, prisioneiro e mina. As roupas são interpretações visuais de uniformes brasileiros, americanos, russos, chineses e sul-coreanos. As insígnias ilustradas não definem o valor da peça. O número sobre o retrato indica a força usada no jogo.

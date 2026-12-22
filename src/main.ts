@@ -1,5 +1,5 @@
 import { initialRanks, setupBoard, shuffle, type Match, type Duel } from './rules';
-import { nameOf, token, names } from './pieces';
+import { nameOf, token, names, uniforms, countries, type Uniform } from './pieces';
 import { connect, read, command, leave } from './bridge';
 import './style.css';
 const root = document.querySelector<HTMLElement>('#app')!;
@@ -10,11 +10,13 @@ let match: Match | undefined,
   busy = false,
   error = '',
   duel: Duel | null = null;
+let uniform: Uniform = 'BR';
 const army = initialRanks();
 shuffle(army);
 const coord = (i: number) => String.fromCharCode(65 + (i % 10)) + (10 - Math.floor(i / 10));
 function accept(next: Match) {
   if (match && next.revision <= match.revision) return;
+  if (next.state.ready && next.state.uniform) uniform = next.state.uniform;
   const previous = match;
   if (!previous || !next.state.duel) match = next;
   selected = null;
@@ -56,6 +58,7 @@ async function sync(body?: object) {
 }
 function confrontation(d: Duel) {
   const attacking = match!.playerId === 'player-' + (d.seat + 1);
+  const opponent = match!.state.opponentUniform ?? 'US';
   const result =
     d.defender === 11
       ? 'Prisioneiro resgatado'
@@ -72,7 +75,22 @@ function confrontation(d: Duel) {
     '<div class="overlay" role="status"><section><small>' +
     (attacking ? 'Seu ataque' : 'Sua defesa') +
     '</small><div class="versus">' +
-    [d.attacker, d.defender].map((r) => '<div>' + token(r) + nameOf(r) + '</div>').join(' × ') +
+    [d.attacker, d.defender]
+      .map((r, i) => {
+        const mine = (i === 0) === attacking;
+        const country = mine ? uniform : opponent;
+        return (
+          '<div><small>' +
+          (mine ? 'Você' : 'Rival') +
+          ' · ' +
+          country +
+          '</small>' +
+          token(r, country) +
+          nameOf(r) +
+          '</div>'
+        );
+      })
+      .join(' × ') +
     '</div><h2>' +
     result +
     '</h2></section></div>'
@@ -109,30 +127,44 @@ function render() {
       : s?.myTurn
         ? 'Selecione uma peça e escolha um destino destacado.'
         : 'Aguarde a próxima jogada.';
-  root.innerHTML = `<header><div><small>Comando tático &nbsp; / &nbsp; 01</small><h1>Combate</h1></div><nav><button data-camera="1" aria-pressed="${tilted}">◇ Inclinada</button><button data-camera="0" aria-pressed="${!tilted}">⊞ De cima</button></nav></header>
+  const inspected = selected === null ? null : board[selected];
+  root.innerHTML = `<header><div><small>Operação &nbsp; / &nbsp; Selva</small><h1>Combate</h1></div><nav><button data-camera="1" aria-pressed="${tilted}">◇ Inclinada</button><button data-camera="0" aria-pressed="${!tilted}">⊞ De cima</button></nav></header>
  <div class="layout"><section class="map ${tilted ? 'tilt' : ''}"><div class="board" aria-label="Campo de batalha">${board
    .map((rank, i) => {
      const label = coord(i) + ' · ' + nameOf(rank);
      const enabled = setup ? i >= 60 : s?.myTurn && (s.moves[i] || moves.includes(i));
-     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'lake' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank)}</button>`;
+     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'lake' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
    })
    .join('')}</div></section>
  <aside><small>${preview ? 'Prévia local' : finished ? 'Fim da missão' : setup ? 'Preparação' : 'Operação de resgate'}</small><h2 role="status">${title}</h2><p>${hint}</p><strong role="alert"></strong>
- ${selected !== null ? `<div class="inspect">${coord(selected)} · ${nameOf(board[selected])}</div>` : ''}
+ ${setup ? `<fieldset ${busy ? 'disabled' : ''}><legend>Exército · ${uniforms[uniform]}</legend><div class="armies">${countries.map((c) => `<button data-uniform="${c}" aria-label="${uniforms[c]}" title="${uniforms[c]}" aria-pressed="${c === uniform}">${token(2, c)}${c}</button>`).join('')}</div></fieldset>` : `<p class="identity">Você · ${uniforms[uniform]}${s?.opponentUniform ? ' &nbsp; / &nbsp; Rival · ' + uniforms[s.opponentUniform] : ''}</p>`}
+ ${selected !== null && inspected !== null ? `<div class="inspect">${token(inspected, uniform)}<div><small>${coord(selected)} · ${uniforms[uniform]}</small><h2>${nameOf(inspected)}</h2></div></div>` : ''}
  ${setup ? `<div class="actions"><button id="shuffle">Embaralhar</button>${preview ? '<p>Entre pelo portal para jogar em dupla.</p>' : '<button class="primary" id="deploy">Confirmar tropa</button>'}</div>` : ''}
  <h3>Sua tropa <span>${board.filter((x) => x > 0).length} / 40</span></h3>
  <div class="roster">${names
    .slice(1)
    .map(
      (name, i) =>
-       `<div>${token(i + 1)}${name}<strong>${board.filter((r) => r === i + 1).length}</strong></div>`,
+       `<div>${token(i + 1, uniform)}${name}<strong>${board.filter((r) => r === i + 1).length}</strong></div>`,
    )
    .join('')}</div>
  <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Lagos bloqueiam o caminho.</p></details>
  ${preview ? '' : '<button id="leave">Voltar à sala</button>'}</aside></div>${duel ? confrontation(duel) : ''}`;
   root.querySelector('[role=alert]')!.textContent = error;
   root.querySelectorAll<HTMLButtonElement>('.actions button').forEach((b) => (b.disabled = busy));
-  root.querySelector('#deploy')?.addEventListener('click', () => void sync({ type: 'PLACE_ARMY', army }));
+  root.querySelectorAll<HTMLButtonElement>('[data-uniform]').forEach(
+    (button) =>
+      (button.onclick = () => {
+        uniform = button.dataset.uniform as Uniform;
+        render();
+        root
+          .querySelector<HTMLButtonElement>('[data-uniform="' + uniform + '"]')
+          ?.focus({ preventScroll: true });
+      }),
+  );
+  root
+    .querySelector('#deploy')
+    ?.addEventListener('click', () => void sync({ type: 'PLACE_ARMY', army, uniform }));
   root.querySelector('#leave')?.addEventListener('click', leave);
   root.querySelector('#shuffle')?.addEventListener('click', () => {
     shuffle(army);

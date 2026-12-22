@@ -1,3 +1,4 @@
+import type { Uniform } from './pieces';
 export const counts = [0, 1, 8, 5, 4, 4, 4, 3, 2, 1, 1, 1, 6];
 export const initialRanks = () => counts.flatMap((n, i) => Array<number>(n).fill(i));
 export function shuffle(army: number[]) {
@@ -14,6 +15,8 @@ export type Match = {
   state: {
     phase: 'SETUP' | 'PLAYING' | 'FINISHED';
     ready: boolean;
+    uniform?: Uniform;
+    opponentUniform?: Uniform | null;
     myTurn: boolean;
     board: number[];
     moves: Record<number, number[]>;
