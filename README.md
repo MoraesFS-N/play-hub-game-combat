@@ -1,5 +1,9 @@
 # Combate
 
-Jogo de estratégia por turnos para dois participantes, baseado no manual fornecido. O jogador protege o próprio prisioneiro e tenta resgatar o adversário. As regras completas estão em [specs/games/combat/README.md](../../specs/games/combat/README.md).
+Estratégia por turnos para duas pessoas. Cada uma prepara 40 peças, enfrenta o exército rival e tenta resgatar o prisioneiro. Arte vetorial original e duas câmeras, inclinada e de cima.
 
-O módulo começa pelo mapa 10×10 e posicionamento oculto das 40 peças. Consulte a pasta specs do repositório principal antes de implementar regras ambíguas.
+Com Node 22.13+ e o submódulo sdk inicializado, execute `npm ci` e `npm run dev`. A página independente permite embaralhar e trocar peças antes do envio. Para jogar, use o catálogo do Play Hub com duas sessões diferentes e a API de Combate v1.
+
+O portal abre o iframe da mesma origem e envia PLATFORM_INIT pelo SDK v1. O cliente usa o ingresso de sessão em X-Game-Ticket. A API projeta o campo visto pelo jogador e os destinos legais, valida PLACE_ARMY e MOVE e notifica revisões por WebSocket. Não há regras autoritativas no navegador.
+
+Execute `npm run lint && npm run format:check && npm test && npm run build`. Para conferir a integração, monte uma partida com um Soldado na primeira coluna da frente e o prisioneiro rival na última coluna da frente dele. Avance duas casas, aguarde a jogada adversária e resgate o prisioneiro. Confira o duelo de dois segundos e resultados opostos nos dois navegadores.

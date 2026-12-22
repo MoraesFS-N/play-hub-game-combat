@@ -1,13 +1,14 @@
 import { it, expect } from 'vitest';
-import { initialRanks, move, type CombatState, type Piece } from './rules';
-it('prepara composição exata com 40 peças', () => expect(initialRanks()).toHaveLength(40));
-it('soldado percorre várias casas sem saltar peças', () => {
-  const pieces: Piece[] = [
-    { id: 's', rank: 2, cell: { row: 0, col: 0 }, side: 'green', revealed: false },
-    { id: 'e', rank: 3, cell: { row: 0, col: 4 }, side: 'black', revealed: false },
-  ];
-  const state: CombatState = { revision: 0, turn: 'green', phase: 'PLAYING', pieces };
-  move(state, 'green', { row: 0, col: 0 }, { row: 0, col: 3 });
-  expect(pieces[0].cell).toEqual({ row: 0, col: 3 });
-  expect(state.turn).toBe('black');
+import { initialRanks, shuffle, setupBoard } from './rules';
+it('preserva o inventário ao reorganizar', () => {
+  const army = initialRanks();
+  shuffle(army);
+  expect(army.sort((a, b) => a - b)).toEqual(initialRanks());
+  expect(army.filter((x) => x === 12)).toHaveLength(6);
+});
+it('posiciona somente nas linhas inferiores e reserva os lagos', () => {
+  const board = setupBoard(initialRanks());
+  expect(board.slice(60)).toEqual(initialRanks());
+  expect(board.filter((x) => x === -2)).toHaveLength(8);
+  expect(board.slice(0, 40).every((x) => x === -1)).toBe(true);
 });

@@ -28,7 +28,7 @@ jobs:
       - if: env.has_sdk != 'true'
         run: |
           echo "::warning::Private SDK unavailable. Verify full build locally before merging."
-          npm test -- --exclude src/main.ts
+          npm test -- --exclude src/manifest.test.ts
       - uses: actions/upload-artifact@v4
         if: env.has_sdk == 'true'
         with:

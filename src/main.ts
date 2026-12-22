@@ -1,149 +1,171 @@
-import { isGameManifest, readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
-import { BOARD_SIZE, initialRanks, type Rank, type Side, type Piece, type Cell, key } from './rules';
-import { icons } from './pieces';
+import { initialRanks, setupBoard, shuffle, type Match, type Duel } from './rules';
+import { nameOf, token, names } from './pieces';
+import { connect, read, command, leave } from './bridge';
 import './style.css';
 const root = document.querySelector<HTMLElement>('#app')!;
-let requestId = '',
-  matchId = '',
-  ticket = '',
-  side: Side = 'green',
-  scene = 'setup',
-  selected: string | null = null;
-let state: {
-  revision: number;
-  turn: Side;
-  phase: string;
-  pieces: Piece[];
-  winner?: Side;
-  last?: { attacker: Side; from: Cell; to: Cell; result: string };
-} = { revision: 0, turn: 'green', phase: 'SETUP', pieces: [] };
-const draft = initialRanks().map((rank, i) => ({
-  id: 'p' + i,
-  rank,
-  cell: { row: Math.floor(i / 10), col: i % 10 },
-  side: 'green' as Side,
-  revealed: false,
-}));
-function send(type: 'GAME_READY' | 'GAME_INITIALIZED', payload: Record<string, never> = {}) {
-  sendBridgeMessage(window.parent, location.origin, { protocolVersion: 1, type, requestId, payload });
+const preview = window === parent;
+let match: Match | undefined,
+  selected: number | null = null,
+  tilted = true,
+  busy = false,
+  error = '',
+  duel: Duel | null = null;
+const army = initialRanks();
+shuffle(army);
+const coord = (i: number) => String.fromCharCode(65 + (i % 10)) + (10 - Math.floor(i / 10));
+function accept(next: Match) {
+  if (match && next.revision <= match.revision) return;
+  const previous = match;
+  if (!previous || !next.state.duel) match = next;
+  selected = null;
+  if (previous && next.state.duel) {
+    duel = next.state.duel;
+    window.setTimeout(() => {
+      match = next;
+      duel = null;
+      render();
+    }, 2000);
+  }
+}
+async function sync(body?: object) {
+  if (busy || duel) return;
+  const before = match,
+    oldError = error;
+  busy = true;
+  if (body) {
+    error = '';
+    render();
+  }
+  try {
+    const result = body && match ? await command(match.revision, body) : await read();
+    accept(result);
+    if (!body && error.startsWith('Sem conexão')) error = '';
+  } catch (e) {
+    error =
+      e instanceof Error && !(e instanceof TypeError) ? e.message : 'Sem conexão. Tentando sincronizar…';
+    if (body)
+      try {
+        accept(await read());
+      } catch {
+        /* O próximo evento tentará novamente. */
+      }
+  } finally {
+    busy = false;
+    if (body || match !== before || error !== oldError) render();
+  }
+}
+function confrontation(d: Duel) {
+  const attacking = match!.playerId === 'player-' + (d.seat + 1);
+  const result =
+    d.defender === 11
+      ? 'Prisioneiro resgatado'
+      : d.defender === 12
+        ? d.attacker === 3
+          ? 'Mina desarmada'
+          : 'Mina detonada'
+        : d.result === 'TIE'
+          ? 'Ambas as peças caíram'
+          : (d.result === 'WIN') === attacking
+            ? 'Você venceu o duelo'
+            : 'Você perdeu o duelo';
+  return (
+    '<div class="overlay" role="status"><section><small>' +
+    (attacking ? 'Seu ataque' : 'Sua defesa') +
+    '</small><div class="versus">' +
+    [d.attacker, d.defender].map((r) => '<div>' + token(r) + nameOf(r) + '</div>').join(' × ') +
+    '</div><h2>' +
+    result +
+    '</h2></section></div>'
+  );
 }
 function render() {
-  const placing = state.phase === 'SETUP',
-    myTurn = state.turn === side;
-  root.innerHTML = `<section class="game"><header><div><span class="eyebrow">ESTRATÉGIA · 2 JOGADORES</span><h1>Combate</h1></div><span class="phase">${placing ? 'Posicione sua tropa' : state.phase === 'FINISHED' ? 'Missão concluída' : myTurn ? 'Sua jogada' : 'Vez do adversário'}</span></header>
-<div class="brief"><strong>${state.phase === 'FINISHED' ? (state.winner === side ? 'Prisioneiro resgatado!' : 'Missão perdida') : placing ? 'Monte seu exército' : 'Resgate o prisioneiro inimigo'}</strong><span>${placing ? 'Distribua exatamente 40 peças nas quatro primeiras fileiras.' : 'A bandeira adversária está oculta. Explore o terreno e proteja seu prisioneiro.'}</span></div>
-<div class="arena"><div class="board" role="grid" aria-label="Campo de batalha 10 por 10">${Array.from(
-    { length: 100 },
-    (_, i) => {
-      const c = { row: Math.floor(i / 10), col: i % 10 };
-      const lake = [22, 23, 26, 27, 72, 73, 76, 77].includes(i);
-      const ps = (placing ? draft : state.pieces).filter((p) => key(p.cell) === key(c));
-      return `<button role="gridcell" aria-label="${String.fromCharCode(65 + c.col)}${c.row + 1}${lake ? ', lago' : ''}" class="cell ${lake ? 'lake' : ''} ${selected && ps.some((p) => p.id === selected) ? 'chosen' : ''}" data-i="${i}" ${lake ? 'disabled' : ''}>${ps.map((p) => `<span class="piece ${p.side} ${p.revealed || (placing && p.side === side) ? 'shown' : ''}" title="${p.revealed || placing ? 'Força ' + p.rank : 'Peça oculta'}">${icons[p.rank] ?? '⚑'}</span>`).join('')}</button>`;
-    },
-  ).join('')}</div>
-<aside class="roster"><h2>${placing ? 'Sua tropa' : 'Objetivo'}</h2>${placing ? '<p>Selecione uma peça e depois escolha uma casa livre.</p>' : '<p>Peças móveis <b>' + state.pieces.filter((p) => p.side === side && p.rank !== 'MINE' && p.rank !== 'PRISONER').length + '</b></p><p>Deslocamento ortogonal. O soldado percorre várias casas livres.</p><p>Empate remove as duas peças.</p>'}<div class="key"><span>◆ Comando</span><span>⬟ Infantaria</span><span>● Engenheiro</span><span>✦ General</span><span>⚑ Prisioneiro</span></div>${placing ? '<button class="start" disabled>Confirmar tropa</button>' : ''}</aside></div>
-<footer><span>Turnos alternados</span><span>Rios e lagos são intransponíveis</span><button class="leave">Sair da partida</button></footer></section>`;
-  root
-    .querySelectorAll<HTMLButtonElement>('.cell')
-    .forEach((b) => (b.onclick = () => choose(Number(b.dataset.i))));
-  root.querySelector('.start')?.addEventListener('click', () => void commitSetup());
-  root
-    .querySelector('.leave')
-    ?.addEventListener('click', () =>
-      window.parent.postMessage(
-        { protocolVersion: 1, type: 'GAME_EXIT_REQUESTED', requestId, payload: {} },
-        location.origin,
-      ),
-    );
-}
-function choose(i: number) {
-  const cell = { row: Math.floor(i / 10), col: i % 10 },
-    mine = (state.phase === 'SETUP' ? draft : state.pieces).find(
-      (p) => p.side === side && key(p.cell) === key(cell),
-    );
-  if (scene === 'setup') {
-    if (mine) {
-      selected = mine.id;
-      render();
-      return;
-    }
-    if (!selected) return;
-    const p = draft.find((x) => x.id === selected)!;
-    if (
-      cell.row >= 4 ||
-      draft.some((x) => x.id !== p.id && key(x.cell) === key(cell)) ||
-      [22, 23, 26, 27, 72, 73, 76, 77].includes(i)
-    )
-      return;
-    p.cell = cell;
+  const s = match?.state;
+  if (!preview && !s) {
+    root.innerHTML = '<p role="status"></p>';
+    root.firstElementChild!.textContent = error || 'Conectando ao campo…';
+    return;
+  }
+  const setup = preview || (s?.phase === 'SETUP' && !s.ready),
+    finished = s?.phase === 'FINISHED';
+  const board = setup ? setupBoard(army) : s!.board;
+  const moves = selected === null ? [] : (s?.moves[selected] ?? []);
+  const title = finished
+    ? s.won
+      ? 'Vitória'
+      : 'Derrota'
+    : setup
+      ? 'Posicione sua tropa'
+      : s?.phase === 'SETUP'
+        ? 'Aguardando a outra tropa'
+        : s?.myTurn
+          ? 'Sua vez'
+          : 'Turno adversário';
+  const hint = finished
+    ? s.reason === 'RESCUE'
+      ? 'O prisioneiro foi resgatado.'
+      : 'Não há mais movimentos possíveis.'
+    : setup
+      ? 'Selecione duas peças da sua tropa para trocar suas posições.'
+      : s?.myTurn
+        ? 'Selecione uma peça e escolha um destino destacado.'
+        : 'Aguarde a próxima jogada.';
+  root.innerHTML = `<header><div><small>Comando tático &nbsp; / &nbsp; 01</small><h1>Combate</h1></div><nav><button data-camera="1" aria-pressed="${tilted}">◇ Inclinada</button><button data-camera="0" aria-pressed="${!tilted}">⊞ De cima</button></nav></header>
+ <div class="layout"><section class="map ${tilted ? 'tilt' : ''}"><div class="board" aria-label="Campo de batalha">${board
+   .map((rank, i) => {
+     const label = coord(i) + ' · ' + nameOf(rank);
+     const enabled = setup ? i >= 60 : s?.myTurn && (s.moves[i] || moves.includes(i));
+     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'lake' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank)}</button>`;
+   })
+   .join('')}</div></section>
+ <aside><small>${preview ? 'Prévia local' : finished ? 'Fim da missão' : setup ? 'Preparação' : 'Operação de resgate'}</small><h2 role="status">${title}</h2><p>${hint}</p><strong role="alert"></strong>
+ ${selected !== null ? `<div class="inspect">${coord(selected)} · ${nameOf(board[selected])}</div>` : ''}
+ ${setup ? `<div class="actions"><button id="shuffle">Embaralhar</button>${preview ? '<p>Entre pelo portal para jogar em dupla.</p>' : '<button class="primary" id="deploy">Confirmar tropa</button>'}</div>` : ''}
+ <h3>Sua tropa <span>${board.filter((x) => x > 0).length} / 40</span></h3>
+ <div class="roster">${names
+   .slice(1)
+   .map(
+     (name, i) =>
+       `<div>${token(i + 1)}${name}<strong>${board.filter((r) => r === i + 1).length}</strong></div>`,
+   )
+   .join('')}</div>
+ <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Lagos bloqueiam o caminho.</p></details>
+ ${preview ? '' : '<button id="leave">Voltar à sala</button>'}</aside></div>${duel ? confrontation(duel) : ''}`;
+  root.querySelector('[role=alert]')!.textContent = error;
+  root.querySelectorAll<HTMLButtonElement>('.actions button').forEach((b) => (b.disabled = busy));
+  root.querySelector('#deploy')?.addEventListener('click', () => void sync({ type: 'PLACE_ARMY', army }));
+  root.querySelector('#leave')?.addEventListener('click', leave);
+  root.querySelector('#shuffle')?.addEventListener('click', () => {
+    shuffle(army);
     selected = null;
     render();
-    return;
-  }
-  if (state.turn !== side) return;
-  if (mine) {
-    selected = mine.id;
-    render();
-    return;
-  }
-  if (!selected) return;
-  const piece = state.pieces.find((p) => p.id === selected)!;
-  const from = piece.cell;
-  selected = null;
-  void action('MOVE', { from, to: cell });
-}
-async function action(type: string, payload: unknown) {
-  const csrf = await fetch('/api/auth/csrf', { credentials: 'same-origin' }).then((r) => r.json());
-  const r = await fetch('/api/combat/matches/' + matchId + '/commands', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { [csrf.headerName]: csrf.token, 'Content-Type': 'application/json', 'X-Game-Ticket': ticket },
-    body: JSON.stringify({
-      commandId: crypto.randomUUID(),
-      expectedRevision: state.revision,
-      type,
-      ...(payload as object),
-    }),
   });
-  if (!r.ok) {
-    root.querySelector('.phase')!.textContent = 'Sincronizando partida…';
-    return;
-  }
-  state = await r.json();
-  render();
+  root.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        tilted = b.dataset.camera === '1';
+        render();
+      }),
+  );
+  root.querySelectorAll<HTMLButtonElement>('.cell').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const i = Number(b.dataset.i);
+        if (selected !== null && setup) {
+          [army[i - 60], army[selected - 60]] = [army[selected - 60], army[i - 60]];
+          selected = null;
+        } else if (selected !== null && moves.includes(i)) {
+          void sync({ type: 'MOVE', from: selected, to: i });
+          return;
+        } else selected = i === selected ? null : i;
+        render();
+        root.querySelector<HTMLButtonElement>('[data-i="' + i + '"]')?.focus({ preventScroll: true });
+      }),
+  );
 }
-async function commitSetup() {
-  await action('PLACE_ARMY', { pieces: draft.map(({ id, rank, cell }) => ({ id, rank, cell })) });
-}
-async function bootstrap() {
-  const manifest = await fetch('./game.json').then((r) => r.json());
-  if (!isGameManifest(manifest) || manifest.id !== 'combat') throw Error('Manifesto inválido');
-  if (window.parent === window) {
-    scene = 'setup';
-    render();
-    return;
-  }
-  window.addEventListener('message', async (event) => {
-    const value = readBridgeMessage(event, location.origin, window.parent);
-    if (!value || value.type !== 'PLATFORM_INIT' || value.requestId !== requestId || scene !== 'setup')
-      return;
-    matchId = value.payload.matchId;
-    ticket = value.payload.ticket;
-    side = value.payload.playerId === 'player-1' ? 'green' : 'black';
-    const res = await fetch('/api/combat/matches/' + matchId, {
-      headers: { 'X-Game-Ticket': ticket },
-      credentials: 'same-origin',
-    });
-    if (!res.ok) return;
-    state = await res.json();
-    scene = state.phase === 'SETUP' ? 'setup' : 'play';
-    render();
-    send('GAME_INITIALIZED');
-  });
-  requestId = crypto.randomUUID();
-  send('GAME_READY');
-}
-void bootstrap().catch(() => {
-  root.innerHTML = '<p>Não foi possível iniciar o jogo.</p>';
-});
 render();
+if (!preview)
+  connect(
+    () => match?.revision ?? -1,
+    () => busy || !!duel,
+    () => sync(),
+  );
