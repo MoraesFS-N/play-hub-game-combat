@@ -51,7 +51,7 @@ async function sync(body?: object) {
       }
   } finally {
     busy = false;
-    if (body || match !== before || error !== oldError) render();
+    if (body || duel || match !== before || error !== oldError) render();
   }
 }
 function confrontation(d: Duel) {
