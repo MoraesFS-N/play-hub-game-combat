@@ -15,3 +15,5 @@ As cinco folhas de retratos e o campo em `src/art` foram criados para o jogo com
 A câmera inclinada mantém as fileiras na horizontal e usa perspectiva frontal sobre uma mesa de campanha. O cenário de acampamento usa arte original gerada para o jogo. As oito casas de terreno bloqueado mantêm o código −2 em ambas as câmeras.
 
 Passe o ponteiro ou use o foco do teclado para consultar os destinos. Clique ou toque para fixar a seleção. Na preparação, a indicação é uma previsão da abertura da primeira fileira. Em partida, apenas os destinos autorizados pela API recebem marcadores de avanço e ataque.
+
+No catálogo local do Play Hub, escolha Combate e Jogar contra a máquina. O ingresso practice inicia uma partida individual na API. O cliente aguarda o fim de cada duelo para solicitar a jogada da máquina e mostra a trajetória da última peça movida. Jogar novamente inicia outra preparação sem criar sala.

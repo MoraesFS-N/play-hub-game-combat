@@ -1,6 +1,7 @@
 import { readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
 import { followMatch, type SocketGrant } from './live';
 import type { Match } from './rules';
+export let practice = false;
 const requestId = crypto.randomUUID();
 let path = '',
   ticket = '',
@@ -62,8 +63,17 @@ export function connect(revision: () => number, blocked: () => boolean, refresh:
   window.addEventListener('message', (e) => {
     const message = readBridgeMessage(e, location.origin, parent);
     if (path || message?.type !== 'PLATFORM_INIT' || message.requestId !== requestId) return;
-    path = '/api/combat/game/' + encodeURIComponent(message.payload.matchId);
+    practice = message.payload.playerId === 'practice';
+    path =
+      (practice ? '/api/combat/practice/' : '/api/combat/game/') +
+      encodeURIComponent(message.payload.matchId);
     ticket = message.payload.ticket;
+    if (practice) {
+      void refresh().then(() => {
+        if (revision() >= 0) send('GAME_INITIALIZED');
+      });
+      return;
+    }
     const stop = followMatch(
       () => request<SocketGrant>('/socket-ticket', {}),
       revision,

@@ -12,6 +12,7 @@ export type Match = {
   id: string;
   playerId: string;
   revision: number;
+  botMove?: { from: number; to: number } | null;
   state: {
     phase: 'SETUP' | 'PLAYING' | 'FINISHED';
     ready: boolean;

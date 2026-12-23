@@ -1,6 +1,6 @@
 import { initialRanks, openingMoves, setupBoard, shuffle, type Match, type Duel } from './rules';
 import { nameOf, token, names, uniforms, countries, type Uniform } from './pieces';
-import { connect, read, command, leave } from './bridge';
+import { connect, read, command, leave, practice } from './bridge';
 import './style.css';
 const root = document.querySelector<HTMLElement>('#app')!;
 const preview = window === parent;
@@ -18,6 +18,15 @@ function accept(next: Match) {
   if (match && next.revision <= match.revision) return;
   if (next.state.ready && next.state.uniform) uniform = next.state.uniform;
   const previous = match;
+  if (practice && previous && next.state.phase === 'SETUP') shuffle(army);
+  if (practice && next.state.phase === 'PLAYING' && !next.state.myTurn) {
+    window.setTimeout(
+      () => {
+        if (match === next) void sync({ type: 'BOT_TURN' });
+      },
+      next.state.duel ? 2900 : 900,
+    );
+  }
   if (!previous || !next.state.duel) match = next;
   selected = null;
   if (previous && next.state.duel) {
@@ -105,6 +114,7 @@ function render() {
   }
   const setup = preview || (s?.phase === 'SETUP' && !s.ready),
     finished = s?.phase === 'FINISHED';
+  const bot = match?.botMove;
   const board = setup ? setupBoard(army) : s!.board;
   const moves = selected === null ? [] : (s?.moves[selected] ?? []);
   const title = finished
@@ -117,7 +127,9 @@ function render() {
         ? 'Aguardando a outra tropa'
         : s?.myTurn
           ? 'Sua vez'
-          : 'Turno adversário';
+          : practice
+            ? 'Computador pensando…'
+            : 'Turno adversário';
   const hint = finished
     ? s.reason === 'RESCUE'
       ? 'O prisioneiro foi resgatado.'
@@ -133,10 +145,14 @@ function render() {
    .map((rank, i) => {
      const label = coord(i) + ' · ' + nameOf(rank);
      const enabled = setup ? i >= 60 : s?.myTurn && (s.moves[i] || moves.includes(i));
-     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'blocked' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
+     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${bot?.from === i ? 'bot-from' : bot?.to === i ? 'bot-to' : ''} ${rank === -2 ? 'blocked' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
    })
    .join('')}</div></section>
- <aside><small>${preview ? 'Prévia local' : finished ? 'Fim da missão' : setup ? 'Preparação' : 'Operação de resgate'}</small><h2 role="status">${title}</h2><p>${hint}</p><strong role="alert"></strong>
+ <aside><small>${preview ? 'Prévia local' : practice ? 'Treino · Computador' : finished ? 'Fim da missão' : setup ? 'Preparação' : 'Operação de resgate'}</small><h2 role="status">${title}</h2><p>${hint}</p>
+ ${bot ? `<p class="last-move">Computador · ${coord(bot.from)} → ${coord(bot.to)}</p>` : ''}
+ ${practice && finished ? '<button id="rematch" class="primary">Jogar novamente</button>' : ''}
+ ${practice && error && s?.phase === 'PLAYING' && !s.myTurn ? '<button id="retry">Tentar novamente</button>' : ''}
+ <strong role="alert"></strong>
  ${setup ? `<fieldset ${busy ? 'disabled' : ''}><legend>Exército · ${uniforms[uniform]}</legend><div class="armies">${countries.map((c) => `<button data-uniform="${c}" aria-label="${uniforms[c]}" title="${uniforms[c]}" aria-pressed="${c === uniform}">${token(2, c)}${c}</button>`).join('')}</div></fieldset>` : `<p class="identity">Você · ${uniforms[uniform]}${s?.opponentUniform ? ' &nbsp; / &nbsp; Rival · ' + uniforms[s.opponentUniform] : ''}</p>`}
  <div class="inspect" aria-live="polite"></div>
  ${setup ? `<div class="actions"><button id="shuffle">Embaralhar</button>${preview ? '<p>Entre pelo portal para jogar em dupla.</p>' : '<button class="primary" id="deploy">Confirmar tropa</button>'}</div>` : ''}
@@ -149,7 +165,7 @@ function render() {
    )
    .join('')}</div>
  <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Casas hachuradas são bloqueadas.</p></details>
- ${preview ? '' : '<button id="leave">Voltar à sala</button>'}</aside></div>${duel ? confrontation(duel) : ''}`;
+ ${preview ? '' : practice ? '<button id="leave">Voltar ao catálogo</button>' : '<button id="leave">Voltar à sala</button>'}</aside></div>${duel ? confrontation(duel) : ''}`;
   root.querySelector('[role=alert]')!.textContent = error;
   root.querySelectorAll<HTMLButtonElement>('.actions button').forEach((b) => (b.disabled = busy));
   root.querySelectorAll<HTMLButtonElement>('[data-uniform]').forEach(
@@ -165,6 +181,8 @@ function render() {
   root
     .querySelector('#deploy')
     ?.addEventListener('click', () => void sync({ type: 'PLACE_ARMY', army, uniform }));
+  root.querySelector('#rematch')?.addEventListener('click', () => void sync({ type: 'REMATCH' }));
+  root.querySelector('#retry')?.addEventListener('click', () => void sync({ type: 'BOT_TURN' }));
   root.querySelector('#leave')?.addEventListener('click', leave);
   root.querySelector('#shuffle')?.addEventListener('click', () => {
     shuffle(army);
