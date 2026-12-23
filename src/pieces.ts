@@ -13,7 +13,8 @@ export const names = [
   'Prisioneiro',
   'Mina',
 ];
-export const nameOf = (rank: number) => (rank === -1 ? 'Inimigo oculto' : rank === -2 ? 'Lago' : names[rank]);
+export const nameOf = (rank: number) =>
+  rank === -1 ? 'Inimigo oculto' : rank === -2 ? 'Rochas' : names[rank];
 
 export const uniforms = {
   BR: 'Brasil',

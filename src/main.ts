@@ -128,12 +128,12 @@ function render() {
         ? 'Selecione uma peça e escolha um destino destacado.'
         : 'Aguarde a próxima jogada.';
   const inspected = selected === null ? null : board[selected];
-  root.innerHTML = `<header><div><small>Operação &nbsp; / &nbsp; Selva</small><h1>Combate</h1></div><nav><button data-camera="1" aria-pressed="${tilted}">◇ Inclinada</button><button data-camera="0" aria-pressed="${!tilted}">⊞ De cima</button></nav></header>
+  root.innerHTML = `<header><div><small>Operação &nbsp; / &nbsp; Selva</small><h1>Combate</h1></div><nav><button data-camera="1" aria-pressed="${tilted}">⏢ Inclinada</button><button data-camera="0" aria-pressed="${!tilted}">⊞ De cima</button></nav></header>
  <div class="layout"><section class="map ${tilted ? 'tilt' : ''}"><div class="board" aria-label="Campo de batalha">${board
    .map((rank, i) => {
      const label = coord(i) + ' · ' + nameOf(rank);
      const enabled = setup ? i >= 60 : s?.myTurn && (s.moves[i] || moves.includes(i));
-     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'lake' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
+     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'rocks' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
    })
    .join('')}</div></section>
  <aside><small>${preview ? 'Prévia local' : finished ? 'Fim da missão' : setup ? 'Preparação' : 'Operação de resgate'}</small><h2 role="status">${title}</h2><p>${hint}</p><strong role="alert"></strong>
@@ -148,7 +148,7 @@ function render() {
        `<div>${token(i + 1, uniform)}${name}<strong>${board.filter((r) => r === i + 1).length}</strong></div>`,
    )
    .join('')}</div>
- <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Lagos bloqueiam o caminho.</p></details>
+ <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Rochas bloqueiam o caminho.</p></details>
  ${preview ? '' : '<button id="leave">Voltar à sala</button>'}</aside></div>${duel ? confrontation(duel) : ''}`;
   root.querySelector('[role=alert]')!.textContent = error;
   root.querySelectorAll<HTMLButtonElement>('.actions button').forEach((b) => (b.disabled = busy));
@@ -175,7 +175,10 @@ function render() {
     (b) =>
       (b.onclick = () => {
         tilted = b.dataset.camera === '1';
-        render();
+        root.querySelector('.map')!.classList.toggle('tilt', tilted);
+        root
+          .querySelectorAll('[data-camera]')
+          .forEach((camera) => camera.setAttribute('aria-pressed', String(camera === b)));
       }),
   );
   root.querySelectorAll<HTMLButtonElement>('.cell').forEach(

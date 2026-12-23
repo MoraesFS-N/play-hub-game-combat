@@ -6,7 +6,7 @@ it('preserva o inventário ao reorganizar', () => {
   expect(army.sort((a, b) => a - b)).toEqual(initialRanks());
   expect(army.filter((x) => x === 12)).toHaveLength(6);
 });
-it('posiciona somente nas linhas inferiores e reserva os lagos', () => {
+it('posiciona somente nas linhas inferiores e reserva as áreas rochosas', () => {
   const board = setupBoard(initialRanks());
   expect(board.slice(60)).toEqual(initialRanks());
   expect(board.filter((x) => x === -2)).toHaveLength(8);
