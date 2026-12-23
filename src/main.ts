@@ -116,7 +116,7 @@ function render() {
     finished = s?.phase === 'FINISHED';
   const bot = match?.botMove;
   const board = setup ? setupBoard(army) : s!.board;
-  const moves = selected === null ? [] : (s?.moves[selected] ?? []);
+  let moves = selected === null ? [] : (s?.moves[selected] ?? []);
   const title = finished
     ? s.won
       ? 'Vitória'
@@ -210,22 +210,24 @@ function render() {
     const rank = board[index];
     if (rank <= 0) return;
     const destinations = setup ? openingMoves(board, index) : s?.myTurn ? (s.moves[index] ?? []) : [];
-    if (selected === null || setup) {
+    if (selected === null) {
       for (const to of destinations)
         cells[to].classList.add('suggestion', board[to] === -1 ? 'attack' : 'target');
     }
     const info =
-      rank >= 11
-        ? 'Peça imóvel'
-        : !setup && !s?.myTurn
-          ? 'Aguarde sua vez'
-          : destinations.length
-            ? (setup ? 'Abertura possível' : 'Destinos') +
-              ' · ' +
-              destinations.map((to) => (board[to] === -1 ? 'Atacar ' : '') + coord(to)).join(', ')
-            : setup
-              ? 'Sem saída na abertura'
-              : 'Sem movimentos';
+      setup && selected !== null
+        ? 'Escolha outra peça para trocar ou toque de novo para cancelar.'
+        : rank >= 11
+          ? 'Peça imóvel'
+          : !setup && !s?.myTurn
+            ? 'Aguarde sua vez'
+            : destinations.length
+              ? (setup ? 'Abertura possível' : 'Destinos') +
+                ' · ' +
+                destinations.map((to) => (board[to] === -1 ? 'Atacar ' : '') + coord(to)).join(', ')
+              : setup
+                ? 'Sem saída na abertura'
+                : 'Sem movimentos';
     inspect.innerHTML =
       token(rank, uniform) +
       '<div><strong>' +
@@ -235,6 +237,20 @@ function render() {
       '</strong><div>' +
       info +
       '</div></div>';
+  }
+  // Keep the same buttons and pointer targets throughout a selection.
+  function select(index: number | null) {
+    selected = index;
+    moves = index === null || setup ? [] : (s?.moves[index] ?? []);
+    cells.forEach((cell, i) => {
+      const destination = moves.includes(i);
+      cell.setAttribute('aria-pressed', String(i === index));
+      cell.classList.remove('suggestion');
+      cell.classList.toggle('target', destination && board[i] === 0);
+      cell.classList.toggle('attack', destination && board[i] === -1);
+      if (!setup) cell.disabled = busy || !!duel || !s?.myTurn || (!s.moves[i] && !destination);
+    });
+    highlight(index);
   }
   highlight(selected);
   cells.forEach((b, i) => {
@@ -255,15 +271,23 @@ function render() {
       b.onblur = clear;
     }
     b.onclick = () => {
-      if (selected !== null && setup) {
-        [army[i - 60], army[selected - 60]] = [army[selected - 60], army[i - 60]];
-        selected = null;
+      if (b.disabled || duel) return;
+      if (selected === i) {
+        select(null);
+      } else if (selected !== null && setup) {
+        const from = selected;
+        [army[i - 60], army[from - 60]] = [army[from - 60], army[i - 60]];
+        for (const pos of [from, i]) {
+          board[pos] = army[pos - 60];
+          const label = coord(pos) + ' · ' + nameOf(board[pos]);
+          cells[pos].title = label;
+          cells[pos].setAttribute('aria-label', label);
+          cells[pos].innerHTML = token(board[pos], uniform);
+        }
+        select(null);
       } else if (selected !== null && moves.includes(i)) {
         void sync({ type: 'MOVE', from: selected, to: i });
-        return;
-      } else selected = i === selected ? null : i;
-      render();
-      root.querySelector<HTMLButtonElement>('[data-i="' + i + '"]')?.focus({ preventScroll: true });
+      } else select(i);
     };
   });
 }
