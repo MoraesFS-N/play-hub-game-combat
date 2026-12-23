@@ -1,4 +1,4 @@
-import { initialRanks, setupBoard, shuffle, type Match, type Duel } from './rules';
+import { initialRanks, openingMoves, setupBoard, shuffle, type Match, type Duel } from './rules';
 import { nameOf, token, names, uniforms, countries, type Uniform } from './pieces';
 import { connect, read, command, leave } from './bridge';
 import './style.css';
@@ -123,22 +123,22 @@ function render() {
       ? 'O prisioneiro foi resgatado.'
       : 'Não há mais movimentos possíveis.'
     : setup
-      ? 'Selecione duas peças da sua tropa para trocar suas posições.'
+      ? 'Passe o mouse ou toque para prever a abertura. Selecione duas peças para trocá-las.'
       : s?.myTurn
-        ? 'Selecione uma peça e escolha um destino destacado.'
+        ? 'Passe o mouse ou toque em uma peça. Verde indica avanço e vermelho indica ataque.'
         : 'Aguarde a próxima jogada.';
-  const inspected = selected === null ? null : board[selected];
+
   root.innerHTML = `<header><div><small>Operação &nbsp; / &nbsp; Selva</small><h1>Combate</h1></div><nav><button data-camera="1" aria-pressed="${tilted}">⏢ Inclinada</button><button data-camera="0" aria-pressed="${!tilted}">⊞ De cima</button></nav></header>
  <div class="layout"><section class="map ${tilted ? 'tilt' : ''}"><div class="board" aria-label="Campo de batalha">${board
    .map((rank, i) => {
      const label = coord(i) + ' · ' + nameOf(rank);
      const enabled = setup ? i >= 60 : s?.myTurn && (s.moves[i] || moves.includes(i));
-     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'rocks' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
+     return `<button data-i="${i}" title="${label}" aria-label="${label}" aria-pressed="${selected === i}" class="cell ${rank === -2 ? 'blocked' : ''} ${moves.includes(i) ? (rank === -1 ? 'attack' : 'target') : ''}" ${!enabled || busy || duel ? 'disabled' : ''}>${token(rank, uniform)}</button>`;
    })
    .join('')}</div></section>
  <aside><small>${preview ? 'Prévia local' : finished ? 'Fim da missão' : setup ? 'Preparação' : 'Operação de resgate'}</small><h2 role="status">${title}</h2><p>${hint}</p><strong role="alert"></strong>
  ${setup ? `<fieldset ${busy ? 'disabled' : ''}><legend>Exército · ${uniforms[uniform]}</legend><div class="armies">${countries.map((c) => `<button data-uniform="${c}" aria-label="${uniforms[c]}" title="${uniforms[c]}" aria-pressed="${c === uniform}">${token(2, c)}${c}</button>`).join('')}</div></fieldset>` : `<p class="identity">Você · ${uniforms[uniform]}${s?.opponentUniform ? ' &nbsp; / &nbsp; Rival · ' + uniforms[s.opponentUniform] : ''}</p>`}
- ${selected !== null && inspected !== null ? `<div class="inspect">${token(inspected, uniform)}<div><small>${coord(selected)} · ${uniforms[uniform]}</small><h2>${nameOf(inspected)}</h2></div></div>` : ''}
+ <div class="inspect" aria-live="polite"></div>
  ${setup ? `<div class="actions"><button id="shuffle">Embaralhar</button>${preview ? '<p>Entre pelo portal para jogar em dupla.</p>' : '<button class="primary" id="deploy">Confirmar tropa</button>'}</div>` : ''}
  <h3>Sua tropa <span>${board.filter((x) => x > 0).length} / 40</span></h3>
  <div class="roster">${names
@@ -148,7 +148,7 @@ function render() {
        `<div>${token(i + 1, uniform)}${name}<strong>${board.filter((r) => r === i + 1).length}</strong></div>`,
    )
    .join('')}</div>
- <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Rochas bloqueiam o caminho.</p></details>
+ <details><summary>Como jogar</summary><p>Resgate o prisioneiro ou deixe o rival sem movimentos. Mova uma casa na horizontal ou vertical. O Soldado atravessa várias casas livres em linha reta, mas só ataca de perto. Não repita o mesmo trajeto de ida e volta pela quarta vez seguida.</p><p>A força maior vence. Empates eliminam ambos. O Agente vence o General quando ataca. Só o Cabo sobrevive à mina. Minas e prisioneiro ficam imóveis. Casas hachuradas são bloqueadas.</p></details>
  ${preview ? '' : '<button id="leave">Voltar à sala</button>'}</aside></div>${duel ? confrontation(duel) : ''}`;
   root.querySelector('[role=alert]')!.textContent = error;
   root.querySelectorAll<HTMLButtonElement>('.actions button').forEach((b) => (b.disabled = busy));
@@ -181,21 +181,73 @@ function render() {
           .forEach((camera) => camera.setAttribute('aria-pressed', String(camera === b)));
       }),
   );
-  root.querySelectorAll<HTMLButtonElement>('.cell').forEach(
-    (b) =>
-      (b.onclick = () => {
-        const i = Number(b.dataset.i);
-        if (selected !== null && setup) {
-          [army[i - 60], army[selected - 60]] = [army[selected - 60], army[i - 60]];
-          selected = null;
-        } else if (selected !== null && moves.includes(i)) {
-          void sync({ type: 'MOVE', from: selected, to: i });
-          return;
-        } else selected = i === selected ? null : i;
-        render();
-        root.querySelector<HTMLButtonElement>('[data-i="' + i + '"]')?.focus({ preventScroll: true });
-      }),
-  );
+  const cells = Array.from(root.querySelectorAll<HTMLButtonElement>('.cell'));
+  const inspect = root.querySelector<HTMLElement>('.inspect')!;
+  function highlight(index: number | null) {
+    root
+      .querySelectorAll('.suggestion')
+      .forEach((el) => el.classList.remove('suggestion', 'target', 'attack'));
+    inspect.replaceChildren();
+    if (index === null || busy || duel || finished) return;
+    const rank = board[index];
+    if (rank <= 0) return;
+    const destinations = setup ? openingMoves(board, index) : s?.myTurn ? (s.moves[index] ?? []) : [];
+    if (selected === null || setup) {
+      for (const to of destinations)
+        cells[to].classList.add('suggestion', board[to] === -1 ? 'attack' : 'target');
+    }
+    const info =
+      rank >= 11
+        ? 'Peça imóvel'
+        : !setup && !s?.myTurn
+          ? 'Aguarde sua vez'
+          : destinations.length
+            ? (setup ? 'Abertura possível' : 'Destinos') +
+              ' · ' +
+              destinations.map((to) => (board[to] === -1 ? 'Atacar ' : '') + coord(to)).join(', ')
+            : setup
+              ? 'Sem saída na abertura'
+              : 'Sem movimentos';
+    inspect.innerHTML =
+      token(rank, uniform) +
+      '<div><strong>' +
+      coord(index) +
+      ' · ' +
+      nameOf(rank) +
+      '</strong><div>' +
+      info +
+      '</div></div>';
+  }
+  highlight(selected);
+  cells.forEach((b, i) => {
+    if (board[i] > 0) {
+      const show = () => {
+        if (selected === null) highlight(i);
+      };
+      const clear = () => {
+        if (selected === null) highlight(null);
+      };
+      b.onpointerenter = (e) => {
+        if (e.pointerType === 'mouse') show();
+      };
+      b.onpointerleave = clear;
+      b.onfocus = () => {
+        if (b.matches(':focus-visible')) show();
+      };
+      b.onblur = clear;
+    }
+    b.onclick = () => {
+      if (selected !== null && setup) {
+        [army[i - 60], army[selected - 60]] = [army[selected - 60], army[i - 60]];
+        selected = null;
+      } else if (selected !== null && moves.includes(i)) {
+        void sync({ type: 'MOVE', from: selected, to: i });
+        return;
+      } else selected = i === selected ? null : i;
+      render();
+      root.querySelector<HTMLButtonElement>('[data-i="' + i + '"]')?.focus({ preventScroll: true });
+    };
+  });
 }
 render();
 if (!preview)

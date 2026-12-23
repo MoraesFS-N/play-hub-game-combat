@@ -12,4 +12,6 @@ Execute `npm run lint && npm run format:check && npm test && npm run build`. Par
 
 As cinco folhas de retratos e o campo em `src/art` foram criados para o jogo com geração de imagens e comprimidos em WebP. Cada folha contém quatro colunas e três linhas na ordem das forças 1–10, prisioneiro e mina. As roupas são interpretações visuais de uniformes brasileiros, americanos, russos, chineses e sul-coreanos. As insígnias ilustradas não definem o valor da peça. O número sobre o retrato indica a força usada no jogo.
 
-A câmera inclinada mantém as fileiras na horizontal e usa perspectiva frontal sobre uma mesa de campanha. O cenário de acampamento e os dois afloramentos rochosos usam arte original gerada para o jogo. As oito casas de terreno bloqueado mantêm o código −2 em ambas as câmeras.
+A câmera inclinada mantém as fileiras na horizontal e usa perspectiva frontal sobre uma mesa de campanha. O cenário de acampamento usa arte original gerada para o jogo. As oito casas de terreno bloqueado mantêm o código −2 em ambas as câmeras.
+
+Passe o ponteiro ou use o foco do teclado para consultar os destinos. Clique ou toque para fixar a seleção. Na preparação, a indicação é uma previsão da abertura da primeira fileira. Em partida, apenas os destinos autorizados pela API recebem marcadores de avanço e ataque.
